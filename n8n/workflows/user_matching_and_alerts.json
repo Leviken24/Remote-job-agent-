@@ -1,0 +1,98 @@
+{
+  "name": "Workflow 2 - User Matching and High Priority Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trigger-matching",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/matches/evaluate-all",
+        "options": {}
+      },
+      "id": "evaluate-matches",
+      "name": "Evaluate Global Jobs Against Users",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.overall_match_score }}",
+              "operation": "largerEqual",
+              "value2": 80
+            }
+          ]
+        }
+      },
+      "id": "high-priority-filter",
+      "name": "Filter >80% Match",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=🚀 HIGH PRIORITY REMOTE OPPORTUNITY\n\nCompany: {{ $json.company }}\nRole: {{ $json.role }}\nMatch Score: {{ $json.overall_match_score }}%\nRemote: {{ $json.remote_status }}\nURL: {{ $json.job_url }}",
+        "additionalFields": {}
+      },
+      "id": "telegram-alert",
+      "name": "Telegram Alert (>80% Match)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.1,
+      "position": [950, 250]
+    }
+  ],
+  "connections": {
+    "webhook-trigger": {
+      "main": [
+        [
+          {
+            "node": "evaluate-matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "evaluate-matches": {
+      "main": [
+        [
+          {
+            "node": "high-priority-filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "high-priority-filter": {
+      "main": [
+        [
+          {
+            "node": "telegram-alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

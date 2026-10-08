@@ -1,0 +1,123 @@
+{
+  "name": "Workflow 4 - System Health & Heartbeat Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "heartbeat-schedule",
+      "name": "Heartbeat Trigger (Every 15 Min)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://agent-backend:8000/api/health",
+        "options": {}
+      },
+      "id": "ping-health",
+      "name": "Query System Health API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://agent-backend:8000/api/admin/scheduler",
+        "options": {}
+      },
+      "id": "ping-scheduler",
+      "name": "Query Scheduler Daemon State",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.state }}",
+              "operation": "notEquals",
+              "value2": "STOPPED"
+            }
+          ]
+        }
+      },
+      "id": "evaluate-health",
+      "name": "Evaluate Daemon Liveness",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=⚠️ *Remote Job Agent Alert*\n\nAutonomous Scheduler Daemon is currently *{{ $json.state }}*. Please inspect logs.",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "send-daemon-alert",
+      "name": "Send Telegram Incident Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.1,
+      "position": [1160, 420]
+    }
+  ],
+  "connections": {
+    "heartbeat-schedule": {
+      "main": [
+        [
+          {
+            "node": "ping-health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ping-health": {
+      "main": [
+        [
+          {
+            "node": "ping-scheduler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ping-scheduler": {
+      "main": [
+        [
+          {
+            "node": "evaluate-health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "evaluate-health": {
+      "main": [
+        [],
+        [
+          {
+            "node": "send-daemon-alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

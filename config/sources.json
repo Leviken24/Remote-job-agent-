@@ -1,0 +1,93 @@
+{
+  "version": "1.0.0",
+  "policy": {
+    "explicit_blacklist": [
+      "linkedin.com",
+      "naukri.com",
+      "indeed.com",
+      "internshala.com",
+      "glassdoor.com",
+      "facebook.com",
+      "t.me",
+      "telegram.me",
+      "ziprecruiter.com",
+      "monster.com"
+    ],
+    "require_verification_before_apply": true,
+    "allow_unverified_sources": false
+  },
+  "sources": [
+    {
+      "id": "yc-workatastartup",
+      "name": "Y Combinator Work at a Startup",
+      "url": "https://www.workatastartup.com",
+      "source_type": "startup_accelerator",
+      "trust_level": "HIGH",
+      "priority": 1,
+      "is_active": true,
+      "allowed_job_categories": [
+        "Software Engineering",
+        "AI/ML",
+        "Cybersecurity",
+        "Cloud",
+        "DevOps",
+        "DevSecOps",
+        "Python/Backend",
+        "Full-Stack",
+        "AI Automation"
+      ],
+      "discovery_config": {
+        "remote_only_filter": true,
+        "role_types": ["Internship", "Part-Time", "Full-Time", "Contract"]
+      }
+    },
+    {
+      "id": "yc-jobs-api",
+      "name": "Y Combinator Companies Directory",
+      "url": "https://www.ycombinator.com/companies",
+      "source_type": "startup_accelerator",
+      "trust_level": "HIGH",
+      "priority": 2,
+      "is_active": true,
+      "allowed_job_categories": [
+        "Software Engineering",
+        "AI/ML",
+        "Cloud",
+        "DevOps"
+      ]
+    },
+    {
+      "id": "official-company-careers",
+      "name": "Verified Direct Company Careers",
+      "url": "direct://official-career-pages",
+      "source_type": "company_careers",
+      "trust_level": "HIGH",
+      "priority": 3,
+      "is_active": true,
+      "allowed_job_categories": [
+        "Software Engineering",
+        "AI/ML",
+        "Cybersecurity",
+        "Cloud",
+        "DevOps",
+        "DevSecOps",
+        "Python/Backend",
+        "Full-Stack",
+        "AI Automation"
+      ]
+    },
+    {
+      "id": "wellfound-curated",
+      "name": "Wellfound (AngelList Curated Startups)",
+      "url": "https://wellfound.com",
+      "source_type": "startup_platform",
+      "trust_level": "MEDIUM",
+      "priority": 4,
+      "is_active": false,
+      "allowed_job_categories": [
+        "Software Engineering",
+        "AI/ML"
+      ]
+    }
+  ]
+}

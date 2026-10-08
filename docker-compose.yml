@@ -1,0 +1,100 @@
+version: '3.8'
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. PostgreSQL Database Service
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: rja-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-remote_job_agent}
+      POSTGRES_USER: ${POSTGRES_USER:-agent_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent_secret_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agent_user} -d ${POSTGRES_DB:-remote_job_agent}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - rja-network
+
+  # ----------------------------------------------------------------------------
+  # 2. Remote Job Agent SaaS Backend & Web Dashboard
+  # ----------------------------------------------------------------------------
+  agent-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rja-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agent_user}:${POSTGRES_PASSWORD:-agent_secret_password}@postgres:5432/${POSTGRES_DB:-remote_job_agent}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-production_secret_key_change_me_in_env}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      DRY_RUN: ${DRY_RUN:-true}
+      AUTO_APPLY_ENABLED: ${AUTO_APPLY_ENABLED:-false}
+      MIN_MATCH_SCORE: ${MIN_MATCH_SCORE:-60.0}
+      HIGH_PRIORITY_THRESHOLD: ${HIGH_PRIORITY_THRESHOLD:-80.0}
+    ports:
+      - "8000:8000"
+    volumes:
+      - storage_data:/app/data/storage
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - rja-network
+
+  # ----------------------------------------------------------------------------
+  # 3. n8n Automation Engine
+  # ----------------------------------------------------------------------------
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.13.4
+    container_name: rja-n8n
+    restart: unless-stopped
+    depends_on:
+      - agent-backend
+    environment:
+      N8N_BASIC_AUTH_ACTIVE: "false"
+      N8N_HOST: ${N8N_HOST:-localhost}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      NODE_ENV: production
+      WEBHOOK_URL: http://${N8N_HOST:-localhost}:5678/
+      GENERIC_TIMEZONE: UTC
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    networks:
+      - rja-network
+
+# ------------------------------------------------------------------------------
+# Persistent Storage Volumes & Network
+# ------------------------------------------------------------------------------
+volumes:
+  postgres_data:
+    driver: local
+  n8n_data:
+    driver: local
+  storage_data:
+    driver: local
+
+networks:
+  rja-network:
+    driver: bridge

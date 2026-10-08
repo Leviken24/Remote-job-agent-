@@ -1,0 +1,85 @@
+{
+  "full_name": "John",
+  "email": "e2e_user@example.com",
+  "phone": "+1-234-567-8900",
+  "location": null,
+  "portfolio_url": "https://john.dev",
+  "github_url": "https://github.com/johndev",
+  "linkedin_url": null,
+  "summary": "Software engineer with experience in modern backend technologies and distributed systems.",
+  "education": [
+    {
+      "institution": "State Tech University",
+      "degree": "be",
+      "major": "Computer Science / Related Field",
+      "graduation_year": 2024,
+      "start_year": null,
+      "gpa": null,
+      "relevant_coursework": []
+    }
+  ],
+  "skills": {
+    "programming_languages": [
+      "Bash",
+      "Python",
+      "SQL",
+      "Typescript"
+    ],
+    "frameworks_and_libraries": [
+      "Flask",
+      "React",
+      "fastapi",
+      "node.js"
+    ],
+    "cloud_technologies": [
+      "AWS",
+      "Docker",
+      "Kubernetes"
+    ],
+    "devops_and_tools": [
+      "Bash",
+      "Github",
+      "Github Actions"
+    ],
+    "cybersecurity_knowledge": [
+      "JWT",
+      "OAuth2",
+      "OWASP",
+      "Penetration Testing"
+    ],
+    "ai_and_ml": [],
+    "databases": [],
+    "other_skills": []
+  },
+  "certifications": [],
+  "work_experience": [],
+  "freelance_experience": [],
+  "projects": [],
+  "achievements": [],
+  "preferences": {
+    "preferred_job_categories": [
+      "Software Engineering",
+      "AI/ML",
+      "Cybersecurity",
+      "Cloud",
+      "DevOps",
+      "DevSecOps",
+      "Python/Backend",
+      "Full-Stack",
+      "AI Automation"
+    ],
+    "preferred_employment_types": [
+      "Internship",
+      "Part-Time",
+      "Entry-Level",
+      "Contract",
+      "Freelance"
+    ],
+    "remote_preference": "FULLY_REMOTE_ONLY",
+    "weekly_hours_available": 40,
+    "earliest_start_date": "Immediately",
+    "authorized_countries": [],
+    "security_clearance": null
+  },
+  "version": "1.0.0"
+}

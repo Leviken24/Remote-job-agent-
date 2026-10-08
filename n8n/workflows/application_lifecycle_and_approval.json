@@ -1,0 +1,149 @@
+{
+  "name": "Workflow 3 - Application Lifecycle & Interactive Telegram Approvals",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "application-webhook",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger (Telegram / App Event)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "webhookId": "app-lifecycle-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.action }}",
+              "operation": "equals",
+              "value2": "APPROVE_APPLY"
+            }
+          ]
+        }
+      },
+      "id": "action-filter",
+      "name": "Action Router",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://agent-backend:8000/api/applications/dry-run",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "job_id",
+              "value": "={{ $json.body.job_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "execute-dry-run",
+      "name": "Execute Dry-Run Simulation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [680, 200]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=http://agent-backend:8000/api/applications/{{ $json.body.application_id }}/status",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "={{ $json.body.new_status || 'UNDER_REVIEW' }}"
+            },
+            {
+              "name": "notes",
+              "value": "={{ $json.body.notes || 'Updated via n8n automation' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "update-status",
+      "name": "Update Application Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [680, 400]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=⚡ *Application Update Completed*\n\nApplication for *{{ $json.company || 'Company' }}* is now in stage: *{{ $json.status || 'PROCESSED' }}*.\nResume version: `{{ $json.resume_version || 'RESUME-VERIFIED' }}`",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "send-telegram-confirmation",
+      "name": "Send Telegram Confirmation",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.1,
+      "position": [920, 300]
+    }
+  ],
+  "connections": {
+    "webhook-trigger": {
+      "main": [
+        [
+          {
+            "node": "action-filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "action-filter": {
+      "main": [
+        [
+          {
+            "node": "execute-dry-run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "update-status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "execute-dry-run": {
+      "main": [
+        [
+          {
+            "node": "send-telegram-confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "update-status": {
+      "main": [
+        [
+          {
+            "node": "send-telegram-confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
