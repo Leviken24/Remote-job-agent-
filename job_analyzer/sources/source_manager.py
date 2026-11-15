@@ -82,22 +82,29 @@ class SourceManager:
         now = datetime.now(timezone.utc)
         health = session.query(SourceHealth).filter_by(source_id=source_id).first()
         if not health:
-            health = SourceHealth(source_id=source_id)
+            health = SourceHealth(
+                source_id=source_id,
+                jobs_discovered=0,
+                jobs_rejected=0,
+                http_errors=0,
+                avg_response_time_ms=0.0
+            )
             session.add(health)
 
         if success:
             health.last_successful_run = now
-            health.jobs_discovered += discovered_count
-            health.jobs_rejected += rejected_count
+            health.jobs_discovered = (health.jobs_discovered or 0) + discovered_count
+            health.jobs_rejected = (health.jobs_rejected or 0) + rejected_count
             health.is_healthy = True
             health.error_message = None
+            current_avg = health.avg_response_time_ms or 0.0
             # Rolling average
             health.avg_response_time_ms = round(
-                (health.avg_response_time_ms * 0.7) + (latency_ms * 0.3), 1
-            )
+                (current_avg * 0.7) + (latency_ms * 0.3), 1
+            ) if current_avg > 0 else float(latency_ms)
         else:
             health.last_failure = now
-            health.http_errors += 1
+            health.http_errors = (health.http_errors or 0) + 1
             health.is_healthy = False
             health.error_message = error_msg
 

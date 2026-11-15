@@ -26,9 +26,9 @@
       "Typescript"
     ],
     "frameworks_and_libraries": [
+      "FastAPI",
       "Flask",
       "React",
-      "fastapi",
       "node.js"
     ],
     "cloud_technologies": [

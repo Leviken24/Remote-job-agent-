@@ -100,6 +100,106 @@ def dry_run_apply(
         }
 
 
+class LiveSubmitRequest(BaseModel):
+    job_id: str
+    confirm_live_submission: bool = False
+    human_review_approved: bool = False
+    pre_answered_questions: Optional[Dict[str, str]] = None
+
+
+@router.post("/submit")
+def live_submit_application(
+    req: LiveSubmitRequest,
+    current_user: User = Depends(get_current_user)
+):
+    """Execute live application submission for explicitly authorized candidate.
+    
+    Safety constraints:
+    1. Candidate must provide explicit live confirmation (confirm_live_submission=True).
+    2. Over 80% match scores require human_review_approved=True.
+    3. Global emergency pause must NOT be active.
+    4. Sensitive legal/salary questions must be pre-answered.
+    """
+    if not req.confirm_live_submission:
+        raise HTTPException(
+            status_code=400,
+            detail="Explicit authorization required: confirm_live_submission must be set to True for live submission."
+        )
+
+    with get_db() as session:
+        job = session.query(JobModel).filter_by(job_id=req.job_id).first()
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+
+        coordinator = ApplicationSubmissionCoordinator(session)
+        result = coordinator.process_application(
+            user_id=current_user.id,
+            job_id=req.job_id,
+            dry_run=False,
+            pre_answered_questions=req.pre_answered_questions,
+            human_review_approved=req.human_review_approved
+        )
+
+        return {
+            "mode": "LIVE_SUBMISSION",
+            "status": result["status"],
+            "application_id": result.get("application_id"),
+            "confirmation": result.get("confirmation"),
+            "is_dry_run": result.get("is_dry_run", False),
+            "reason": result.get("reason"),
+            "sensitive_questions": result.get("sensitive_questions")
+        }
+
+
+class AnswerQuestionsRequest(BaseModel):
+    answers: Dict[str, str]
+
+
+@router.post("/{application_id}/answer")
+def answer_application_questions(
+    application_id: str,
+    req: AnswerQuestionsRequest,
+    current_user: User = Depends(get_current_user)
+):
+    """Provide authorized answers to sensitive questions for a paused application."""
+    with get_db() as session:
+        app = session.query(Application).filter_by(
+            application_id=application_id,
+            user_id=current_user.id
+        ).first()
+
+        if not app:
+            raise HTTPException(status_code=404, detail="Application record not found")
+
+        # Update stored answers
+        existing_answers = app.questions_answered_json or {}
+        existing_answers.update(req.answers)
+        app.questions_answered_json = existing_answers
+
+        # Transition state back to PREPARED
+        app.status = "PREPARED"
+        app.paused_reason = None
+        notes_append = ", ".join(f"{k}: {v}" for k, v in req.answers.items())
+        app.notes = f"{app.notes or ''}\nUser answers provided: {notes_append}".strip()
+
+        # Log event
+        session.add(ApplicationEvent(
+            application_id=app.application_id,
+            event_type="QUESTIONS_ANSWERED",
+            description=f"Candidate supplied answers for {len(req.answers)} question(s).",
+            payload_json={"answers": req.answers}
+        ))
+        session.commit()
+
+        return {
+            "application_id": app.application_id,
+            "status": app.status,
+            "questions_answered": app.questions_answered_json,
+            "message": "Questions answered successfully. Application transitioned to PREPARED."
+        }
+
+
+
 class UpdateStatusRequest(BaseModel):
     status: str
     notes: Optional[str] = None
@@ -121,7 +221,8 @@ def update_application_status(
                 application_id=application_id,
                 new_status=req.status,
                 notes=req.notes,
-                interview_details=req.interview_details
+                interview_details=req.interview_details,
+                user_id=current_user.id
             )
         except ValueError as e:
             raise HTTPException(status_code=404, detail=str(e))

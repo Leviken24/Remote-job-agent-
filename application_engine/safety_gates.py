@@ -110,7 +110,8 @@ class SafetyEligibilityGate:
         match_score: float,
         remote_status: str,
         auto_apply_enabled: bool,
-        dry_run: bool
+        dry_run: bool,
+        human_review_approved: bool = False
     ) -> Tuple[bool, str]:
         """Determine if opportunity can proceed to submission pipeline."""
         # 1. Remote gate check
@@ -122,8 +123,54 @@ class SafetyEligibilityGate:
         if match_score < 60.0:
             return False, f"Match score {match_score}% is below minimum threshold of 60%."
 
-        if match_score > 80.0 and not dry_run:
-            # Over 80% requires human review before live submission
+        if match_score > 80.0 and not dry_run and not human_review_approved:
+            # Over 80% requires explicit human approval before live submission
             return False, f"High match score {match_score}% (>80%) requires human review before live submission."
 
         return True, "Eligible to proceed."
+
+
+class GlobalSafetySwitch:
+    """Provides platform-wide emergency pause and resume controls."""
+
+    @staticmethod
+    def is_globally_paused(session) -> Tuple[bool, str]:
+        """Check whether global emergency pause has been triggered."""
+        from database.models import SystemEvent
+        try:
+            latest = session.query(SystemEvent).filter(
+                SystemEvent.event_type.in_(["EMERGENCY_GLOBAL_PAUSE", "EMERGENCY_GLOBAL_RESUME"])
+            ).order_by(SystemEvent.timestamp.desc()).first()
+
+            if latest and latest.event_type == "EMERGENCY_GLOBAL_PAUSE":
+                return True, f"Global Emergency Pause is active: {latest.description}"
+        except Exception:
+            pass
+        return False, "Global submission active"
+
+    @staticmethod
+    def trigger_emergency_pause(session, reason: str, triggered_by: str = "ADMIN") -> None:
+        """Trigger an instant platform-wide halt on all autonomous application submissions."""
+        from database.models import SystemEvent
+        ev = SystemEvent(
+            event_type="EMERGENCY_GLOBAL_PAUSE",
+            description=reason,
+            user_agent=f"Triggered by {triggered_by}",
+            payload_json={"reason": reason, "triggered_by": triggered_by}
+        )
+        session.add(ev)
+        session.commit()
+
+    @staticmethod
+    def release_emergency_pause(session, reason: str, released_by: str = "ADMIN") -> None:
+        """Release the emergency halt and re-enable application processing."""
+        from database.models import SystemEvent
+        ev = SystemEvent(
+            event_type="EMERGENCY_GLOBAL_RESUME",
+            description=reason,
+            user_agent=f"Released by {released_by}",
+            payload_json={"reason": reason, "released_by": released_by}
+        )
+        session.add(ev)
+        session.commit()
+

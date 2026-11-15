@@ -117,8 +117,10 @@ def classify_skills(text: str) -> Dict[str, List[str]]:
                     cap = term_lower.upper()
                 elif term_lower in {"oauth", "oauth2"}:
                     cap = "OAuth2" if "2" in term_lower else "OAuth"
+                elif term_lower in {"postgresql", "postgres"}:
+                    cap = "PostgreSQL"
                 elif term_lower in {"fastapi", "react.js", "vue.js", "node.js"}:
-                    cap = term
+                    cap = "FastAPI" if term_lower == "fastapi" else term
                 else:
                     cap = term.title()
                 found.append(cap)

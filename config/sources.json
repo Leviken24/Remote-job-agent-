@@ -74,7 +74,17 @@
         "Python/Backend",
         "Full-Stack",
         "AI Automation"
-      ]
+      ],
+      "discovery_config": {
+        "verified_companies": [
+          {"token": "canonical", "name": "Canonical", "ats": "greenhouse"},
+          {"token": "gitlab", "name": "GitLab", "ats": "greenhouse"},
+          {"token": "duckduckgo", "name": "DuckDuckGo", "ats": "greenhouse"},
+          {"token": "automattic", "name": "Automattic", "ats": "greenhouse"},
+          {"token": "linear", "name": "Linear", "ats": "ashby"}
+        ],
+        "request_delay_seconds": 0.25
+      }
     },
     {
       "id": "wellfound-curated",

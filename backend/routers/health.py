@@ -13,6 +13,7 @@ from database.models import JobSource, SourceHealth
 router = APIRouter(prefix="/api/health", tags=["System Health"])
 
 
+@router.get("")
 @router.get("/")
 def check_system_health() -> Dict[str, Any]:
     """Check connectivity and readiness of all core subsystems."""

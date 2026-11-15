@@ -47,6 +47,7 @@ class User(Base):
     name = Column(String(255), nullable=False)
     role = Column(String(50), default="user", index=True)  # "user", "coach", "admin"
     org_id = Column(String(50), nullable=True, index=True)  # Organization / tenant ID
+    telegram_chat_id = Column(String(100), nullable=True, unique=True, index=True)  # Authorized Telegram Chat ID
     plan_id = Column(String(50), default="free", index=True)  # "free", "pro", "premium"
     is_active = Column(Boolean, default=True, index=True)
     is_onboarded = Column(Boolean, default=False)

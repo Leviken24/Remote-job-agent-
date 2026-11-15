@@ -21,19 +21,21 @@ class YCJobSourceConnector(BaseJobSourceConnector):
         self,
         source_id: str = "yc-workatastartup",
         name: str = "Y Combinator Work at a Startup",
-        url: str = "https://www.workatastartup.com"
+        url: str = "https://www.workatastartup.com",
+        min_request_interval_seconds: float = 0.35
     ):
-        super().__init__(source_id, name, url)
+        super().__init__(source_id, name, url, min_request_interval_seconds=min_request_interval_seconds)
         self.headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         }
 
     def fetch_jobs(self, limit: int = 25) -> List[RawJob]:
-        """Discover live jobs from Y Combinator directory."""
+        """Discover live jobs from Y Combinator directory with rate-limiting."""
         discovered: List[RawJob] = []
 
         try:
+            self.enforce_rate_limit()
             resp = requests.get(self.YC_JOBS_URL, headers=self.headers, timeout=12)
             if resp.status_code != 200:
                 return discovered
@@ -65,8 +67,9 @@ class YCJobSourceConnector(BaseJobSourceConnector):
         return discovered
 
     def _fetch_job_details(self, job_url: str, rel_path: str) -> Optional[RawJob]:
-        """Fetch individual job page and parse structured fields."""
+        """Fetch individual job page and parse structured fields with rate-limiting."""
         try:
+            self.enforce_rate_limit()
             resp = requests.get(job_url, headers=self.headers, timeout=10)
             if resp.status_code != 200:
                 return None

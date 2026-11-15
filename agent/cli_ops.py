@@ -197,6 +197,28 @@ def cmd_analytics(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_emergency_pause(args: argparse.Namespace) -> int:
+    """Trigger platform-wide emergency pause."""
+    from application_engine.safety_gates import GlobalSafetySwitch
+    reason = args.reason or "Operator triggered emergency pause via CLI"
+    with get_db() as db:
+        GlobalSafetySwitch.trigger_emergency_pause(db, reason=reason, triggered_by="CLI_OPERATOR")
+    print(f"[!] EMERGENCY PAUSE ACTIVATED: {reason}")
+    print("[!] All autonomous application submissions are halted across all users.")
+    return 0
+
+
+def cmd_emergency_resume(args: argparse.Namespace) -> int:
+    """Release platform-wide emergency pause."""
+    from application_engine.safety_gates import GlobalSafetySwitch
+    reason = args.reason or "Operator released emergency pause via CLI"
+    with get_db() as db:
+        GlobalSafetySwitch.release_emergency_pause(db, reason=reason, released_by="CLI_OPERATOR")
+    print(f"[+] EMERGENCY PAUSE RELEASED: {reason}")
+    print("[+] Autonomous application submission is restored (subject to user preferences).")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct argument parser for the administrative CLI."""
     parser = argparse.ArgumentParser(
@@ -241,6 +263,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_analytics.add_argument("--export", choices=["json", "csv"], default=None, help="Export format")
     p_analytics.add_argument("--output", type=str, default=None, help="Target export file path")
 
+    # 9. emergency-pause
+    p_epause = subparsers.add_parser("emergency-pause", help="Trigger platform-wide emergency halt on submissions")
+    p_epause.add_argument("--reason", type=str, default="Operator emergency pause", help="Audit reason")
+
+    # 10. emergency-resume
+    p_eresume = subparsers.add_parser("emergency-resume", help="Release platform-wide emergency halt")
+    p_eresume.add_argument("--reason", type=str, default="Operator released emergency pause", help="Audit reason")
+
     return parser
 
 
@@ -257,6 +287,8 @@ def main() -> int:
         "restore": cmd_restore,
         "audit": cmd_audit,
         "analytics": cmd_analytics,
+        "emergency-pause": cmd_emergency_pause,
+        "emergency-resume": cmd_emergency_resume,
     }
 
     handler = handlers.get(args.command)

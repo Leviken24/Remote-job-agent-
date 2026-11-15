@@ -43,12 +43,16 @@ class ApplicationStatusTracker:
         application_id: str,
         new_status: str,
         notes: Optional[str] = None,
-        interview_details: Optional[Dict[str, Any]] = None
+        interview_details: Optional[Dict[str, Any]] = None,
+        user_id: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Transition application to a new state and record audit trail."""
-        app = self.session.query(ApplicationModel).filter_by(application_id=application_id).first()
+        """Transition application to a new state and record audit trail with user ownership validation."""
+        query = self.session.query(ApplicationModel).filter_by(application_id=application_id)
+        if user_id:
+            query = query.filter_by(user_id=user_id)
+        app = query.first()
         if not app:
-            raise ValueError(f"Application {application_id} not found.")
+            raise ValueError(f"Application {application_id} not found or access denied.")
 
         old_status = app.status
         normalized_status = new_status.upper().strip()

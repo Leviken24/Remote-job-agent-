@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import User, Job as JobModel, Application, SourceHealth, SystemEvent
-from backend.auth_deps import get_current_admin
+from backend.auth_deps import get_current_admin, get_admin_or_system_caller
+from config.settings import settings
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Operations"])
 
@@ -357,4 +358,92 @@ def trigger_failover_simulation(
 ):
     """Simulate regional failover switch (Admin only)."""
     return failover_manager.trigger_failover_test(target_region=payload.target_region)
+
+
+class DiscoveryTriggerRequest(BaseModel):
+    limit_per_source: int = 15
+
+
+@router.post("/discover")
+def trigger_source_discovery(
+    payload: Optional[DiscoveryTriggerRequest] = None,
+    caller: User = Depends(get_admin_or_system_caller)
+):
+    """Trigger job discovery across approved sources (YC, Direct Careers, ATS).
+    Idempotent: deduplicates jobs and skips duplicates safely.
+    """
+    from job_analyzer.discovery import DiscoveryCoordinator
+    limit = payload.limit_per_source if payload else 15
+    coordinator = DiscoveryCoordinator()
+    result = coordinator.run_discovery(limit_per_source=limit)
+    return {
+        "status": "SUCCESS",
+        "total_discovered": result.get("total_discovered", 0),
+        "newly_saved": result.get("newly_saved", 0),
+        "duplicates_skipped": result.get("duplicates_skipped", 0),
+        "quality_rejected": result.get("quality_rejected", 0),
+        "saved_jobs": result.get("saved_jobs", [])
+    }
+
+
+class EmergencyPauseRequest(BaseModel):
+    reason: str = "Operator triggered emergency pause"
+
+
+@router.post("/emergency-pause")
+def trigger_emergency_pause(
+    req: Optional[EmergencyPauseRequest] = None,
+    caller: User = Depends(get_admin_or_system_caller)
+):
+    """Platform-wide emergency pause switch. Immediately halts all autonomous application submissions."""
+    from application_engine.safety_gates import GlobalSafetySwitch
+    reason = req.reason if req else "Operator triggered emergency pause"
+    with get_db() as session:
+        GlobalSafetySwitch.trigger_emergency_pause(
+            session=session,
+            reason=reason,
+            triggered_by=caller.email or caller.name or "ADMIN"
+        )
+    return {
+        "status": "EMERGENCY_PAUSED",
+        "message": f"Platform-wide submission halted: {reason}",
+        "triggered_by": caller.email or caller.name
+    }
+
+
+@router.post("/emergency-resume")
+def release_emergency_pause(
+    req: Optional[EmergencyPauseRequest] = None,
+    caller: User = Depends(get_admin_or_system_caller)
+):
+    """Release the emergency pause switch, restoring autonomous application submission."""
+    from application_engine.safety_gates import GlobalSafetySwitch
+    reason = req.reason if req else "Operator released emergency pause"
+    with get_db() as session:
+        GlobalSafetySwitch.release_emergency_pause(
+            session=session,
+            reason=reason,
+            released_by=caller.email or caller.name or "ADMIN"
+        )
+    return {
+        "status": "RESUMED",
+        "message": f"Platform-wide submission restored: {reason}",
+        "released_by": caller.email or caller.name
+    }
+
+
+@router.get("/safety-status")
+def get_global_safety_status(caller: User = Depends(get_admin_or_system_caller)):
+    """Retrieve current platform-wide emergency pause and safety gate status."""
+    from application_engine.safety_gates import GlobalSafetySwitch
+    with get_db() as session:
+        is_paused, reason = GlobalSafetySwitch.is_globally_paused(session)
+    return {
+        "is_emergency_paused": is_paused,
+        "status_detail": reason,
+        "global_dry_run_default": settings.dry_run,
+        "global_auto_apply_default": settings.auto_apply_enabled
+    }
+
+
 

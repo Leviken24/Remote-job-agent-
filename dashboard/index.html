@@ -346,7 +346,19 @@
   </div>
 
   <script>
-    const API_BASE = "http://127.0.0.1:8000/api";
+    function resolveApiBase() {
+      if (window.__RJA_API_BASE__) return window.__RJA_API_BASE__;
+      const custom = localStorage.getItem("rja_api_base");
+      if (custom) return custom;
+      if (window.location.pathname.startsWith("/dashboard") || window.location.pathname.startsWith("/app")) {
+        return "/api";
+      }
+      if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
+        return window.location.port === "8000" ? "/api" : "http://127.0.0.1:8000/api";
+      }
+      return "/api";
+    }
+    const API_BASE = resolveApiBase();
     let authToken = localStorage.getItem("rja_token") || null;
     let currentApplications = [];
 

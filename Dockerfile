@@ -22,7 +22,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 # Create application user and runtime directories
 RUN groupadd -r appgroup && useradd -r -g appgroup -d /app appuser && \
-    mkdir -p /app/data/storage /app/data/db && \
+    mkdir -p /app/data/storage /app/data/db /app/data/resumes/original /app/data/resumes/tailored /app/data/logs /app/data/browser_profile && \
     chown -R appuser:appgroup /app
 
 # Copy application code

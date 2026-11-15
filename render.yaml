@@ -1,0 +1,65 @@
+# ==============================================================================
+# Render Blueprint Specification (Infrastructure-as-Code)
+# Remote Job Search & Application Agent (Backend & Managed PostgreSQL)
+# ==============================================================================
+services:
+  # ----------------------------------------------------------------------------
+  # FastAPI Application Backend & Headless Dashboard Server
+  # ----------------------------------------------------------------------------
+  - type: web
+    name: remote-job-agent-backend
+    runtime: python
+    region: oregon
+    plan: starter
+    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "uvicorn backend.main:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /api/health
+    disk:
+      name: rja-storage
+      mountPath: /app/data/storage
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rja-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DRY_RUN
+        value: "true"
+      - key: AUTO_APPLY_ENABLED
+        value: "false"
+      - key: MIN_MATCH_THRESHOLD
+        value: "60.0"
+      - key: HIGH_PRIORITY_THRESHOLD
+        value: "80.0"
+      - key: MIN_REMOTE_CONFIDENCE
+        value: "0.85"
+      - key: MIN_LEGITIMACY_CONFIDENCE
+        value: "0.85"
+      - key: CORS_ORIGINS
+        value: "https://remote-job-agent.vercel.app,http://localhost:3000,http://127.0.0.1:8000"
+      - key: CORS_ORIGIN_REGEX
+        value: "^https:\\/\\/.*\\.vercel\\.app$"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: TELEGRAM_ADMIN_USER_ID
+        sync: false
+      - key: N8N_API_KEY
+        sync: false
+      - key: N8N_HOST
+        sync: false
+      - key: OLLAMA_BASE_URL
+        sync: false
+
+# ------------------------------------------------------------------------------
+# Managed PostgreSQL Database
+# ------------------------------------------------------------------------------
+databases:
+  - name: rja-postgres
+    databaseName: remote_job_agent
+    user: rja_admin
+    region: oregon
+    plan: starter

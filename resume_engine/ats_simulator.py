@@ -34,11 +34,11 @@ class ATSSimulator:
     """Emulates commercial ATS parsing heuristics on resume text and markdown."""
 
     STANDARD_SECTIONS = {
-        "summary": re.compile(r"^\s*(summary|professional\s+summary|profile|about\s+me)\b", re.I | re.M),
-        "experience": re.compile(r"^\s*(experience|work\s+experience|professional\s+experience|employment\s+history)\b", re.I | re.M),
-        "skills": re.compile(r"^\s*(skills|technical\s+skills|core\s+competencies|technologies)\b", re.I | re.M),
-        "education": re.compile(r"^\s*(education|academic\s+background|degrees)\b", re.I | re.M),
-        "projects": re.compile(r"^\s*(projects|technical\s+projects|selected\s+work)\b", re.I | re.M)
+        "summary": re.compile(r"^\s*#{0,3}\s*(summary|professional\s+summary|profile|about\s+me)\b", re.I | re.M),
+        "experience": re.compile(r"^\s*#{0,3}\s*(experience|work\s+experience|professional\s+experience|employment\s+history)\b", re.I | re.M),
+        "skills": re.compile(r"^\s*#{0,3}\s*(skills|technical\s+skills|core\s+competencies|technologies)\b", re.I | re.M),
+        "education": re.compile(r"^\s*#{0,3}\s*(education|academic\s+background|degrees)\b", re.I | re.M),
+        "projects": re.compile(r"^\s*#{0,3}\s*(projects|technical\s+projects|selected\s+work)\b", re.I | re.M)
     }
 
     EMAIL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")

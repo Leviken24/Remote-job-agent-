@@ -87,8 +87,9 @@ class ApplicationSubmissionCoordinator:
         _, file_hash = ResumeRenderer.render_pdf(tailored_data, pdf_path)
 
         primary_resume = self.session.query(ResumeModel).filter_by(user_id=user.id, is_primary=True).first()
-        version_count = self.session.query(ResumeVersion).filter_by(user_id=user.id).count()
-        version_tag = f"RESUME-{user.id[:4].upper()}-{job.job_id[:4].upper()}-V{version_count + 1}"
+        import uuid
+        unique_suffix = uuid.uuid4().hex[:6].upper()
+        version_tag = f"RESUME-{user.id[-4:].upper()}-{job.job_id[-4:].upper()}-{unique_suffix}"
 
         resume_version = ResumeVersion(
             user_id=user.id,
@@ -113,7 +114,8 @@ class ApplicationSubmissionCoordinator:
         dry_run: Optional[bool] = None,
         custom_questions: Optional[List[Dict[str, Any]]] = None,
         pre_answered_questions: Optional[Dict[str, str]] = None,
-        page_html: Optional[str] = None
+        page_html: Optional[str] = None,
+        human_review_approved: bool = False
     ) -> Dict[str, Any]:
         """Execute full application flow with safety gates and audit recording."""
         user = self.session.query(UserModel).filter_by(id=user_id).first()
@@ -151,12 +153,32 @@ class ApplicationSubmissionCoordinator:
             self.session.add(application)
             self.session.commit()
 
+        # Check Global Emergency Pause
+        from application_engine.safety_gates import GlobalSafetySwitch
+        is_paused, pause_reason = GlobalSafetySwitch.is_globally_paused(self.session)
+        if is_paused and not effective_dry_run:
+            application.status = "PAUSED_GLOBAL_EMERGENCY_HALT"
+            application.notes = pause_reason
+            self.session.add(ApplicationEvent(
+                application_id=application.application_id,
+                event_type="GLOBAL_EMERGENCY_HALTED",
+                description=pause_reason,
+                payload_json={"user_id": user.id, "job_id": job.job_id}
+            ))
+            self.session.commit()
+            return {
+                "application_id": application.application_id,
+                "status": "PAUSED_GLOBAL_EMERGENCY_HALT",
+                "reason": pause_reason
+            }
+
         # 1. Gate 1: Eligibility and Remote Hard-Gate Check
         is_eligible, reason = SafetyEligibilityGate.check_eligibility(
             match_score=match_score,
             remote_status=job.remote_status,
             auto_apply_enabled=auto_apply_enabled,
-            dry_run=effective_dry_run
+            dry_run=effective_dry_run,
+            human_review_approved=human_review_approved
         )
         if not is_eligible:
             application.status = "REJECTED"

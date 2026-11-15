@@ -15,17 +15,23 @@ if str(BASE_DIR) not in sys.path:
 from config.settings import settings
 from database.models import Base, JobSource, SourceHealth
 
-# Create SQLAlchemy engine
-# SQLite needs connect_args check_same_thread=False
-connect_args = {}
+# Create SQLAlchemy engine with production-ready pooling
+engine_kwargs = {
+    "echo": False,
+    "pool_pre_ping": True,
+}
+
 if settings.database_url.startswith("sqlite"):
-    connect_args = {"check_same_thread": False}
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    # PostgreSQL / MySQL connection pool configuration
+    engine_kwargs["pool_size"] = 10
+    engine_kwargs["max_overflow"] = 20
+    engine_kwargs["pool_recycle"] = 3600
 
 engine = create_engine(
     settings.database_url,
-    echo=False,
-    connect_args=connect_args,
-    pool_pre_ping=True
+    **engine_kwargs
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -36,14 +42,23 @@ def init_db() -> None:
     settings.ensure_directories()
     Base.metadata.create_all(bind=engine)
     
-    # Safe migration for existing SQLite databases
+    # Safe migration for existing SQLite & PostgreSQL databases
     with engine.connect() as conn:
         try:
             from sqlalchemy import text
-            result = conn.execute(text("PRAGMA table_info(users)")).fetchall()
-            col_names = [r[1] for r in result]
+            col_names = []
+            if engine.dialect.name == "sqlite":
+                result = conn.execute(text("PRAGMA table_info(users)")).fetchall()
+                col_names = [r[1] for r in result]
+            elif engine.dialect.name == "postgresql":
+                result = conn.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name = 'users'")).fetchall()
+                col_names = [r[0] for r in result]
+
             if "org_id" not in col_names and "id" in col_names:
                 conn.execute(text("ALTER TABLE users ADD COLUMN org_id VARCHAR(50)"))
+                conn.commit()
+            if "telegram_chat_id" not in col_names and "id" in col_names:
+                conn.execute(text("ALTER TABLE users ADD COLUMN telegram_chat_id VARCHAR(100)"))
                 conn.commit()
         except Exception:
             pass

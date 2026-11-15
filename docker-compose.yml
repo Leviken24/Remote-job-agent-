@@ -13,7 +13,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-agent_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent_secret_password}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -36,6 +36,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-agent_user}:${POSTGRES_PASSWORD:-agent_secret_password}@postgres:5432/${POSTGRES_DB:-remote_job_agent}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-production_secret_key_change_me_in_env}
@@ -43,12 +45,17 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       DRY_RUN: ${DRY_RUN:-true}
       AUTO_APPLY_ENABLED: ${AUTO_APPLY_ENABLED:-false}
-      MIN_MATCH_SCORE: ${MIN_MATCH_SCORE:-60.0}
+      MIN_MATCH_THRESHOLD: ${MIN_MATCH_THRESHOLD:-60.0}
       HIGH_PRIORITY_THRESHOLD: ${HIGH_PRIORITY_THRESHOLD:-80.0}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      N8N_HOST: ${N8N_HOST:-http://n8n:5678}
+      N8N_API_KEY: ${N8N_API_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:3000}
     ports:
       - "8000:8000"
     volumes:
       - storage_data:/app/data/storage
+      - resumes_data:/app/data/resumes
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
       interval: 15s
@@ -68,16 +75,16 @@ services:
       - agent-backend
     environment:
       N8N_BASIC_AUTH_ACTIVE: "false"
-      N8N_HOST: ${N8N_HOST:-localhost}
+      N8N_HOST: ${N8N_HOST_NAME:-localhost}
       N8N_PORT: 5678
       N8N_PROTOCOL: http
       NODE_ENV: production
-      WEBHOOK_URL: http://${N8N_HOST:-localhost}:5678/
+      WEBHOOK_URL: http://${N8N_HOST_NAME:-localhost}:5678/
       GENERIC_TIMEZONE: UTC
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678"
     volumes:
       - n8n_data:/home/node/.n8n
       - ./n8n/workflows:/workflows:ro
@@ -93,6 +100,8 @@ volumes:
   n8n_data:
     driver: local
   storage_data:
+    driver: local
+  resumes_data:
     driver: local
 
 networks:

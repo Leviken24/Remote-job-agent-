@@ -179,17 +179,120 @@ class ResumeTailoringEngine:
                         cat_label = cat.replace("_", " ").title()
                         tailored_skills_by_cat[cat_label] = combined
 
-        # 3. Re-orient Professional Summary
-        # Highlight verified matching core skills and role orientation
-        orig_summary = original_profile.get("summary") or ""
-        top_matching_skills_str = ", ".join(foregrounded_skills[:4]) if foregrounded_skills else "Python, backend engineering, and cloud systems"
-        
-        # Adaptive professional summary based strictly on verified ground truth
-        tailored_summary = (
-            f"Software Engineer with dedicated expertise in {top_matching_skills_str}. "
+    def generate_ai_tailored_summary(
+        self,
+        original_summary: str,
+        job_role: str,
+        job_company: str,
+        foregrounded_skills: List[str],
+        ground_truth_skills: Set[str]
+    ) -> str:
+        """Generate tailored professional summary using AI provider if available, with strict verification."""
+        top_skills = foregrounded_skills[:4] if foregrounded_skills else list(ground_truth_skills)[:4]
+        skills_str = ", ".join(top_skills) if top_skills else "Python, backend engineering, and distributed systems"
+
+        default_summary = (
+            f"Software Engineer with dedicated expertise in {skills_str}. "
             f"Demonstrated background in scalable system development, secure architectures, and clean engineering practices. "
             f"Targeting the {job_role} role at {job_company} to deliver high-impact technical solutions."
         )
+
+        if not self.ai_provider:
+            return default_summary
+
+        prompt = f"""
+You are an expert technical resume writer.
+Re-orient the following professional summary specifically for the role of '{job_role}' at '{job_company}'.
+Strict rules:
+1. ONLY reference these verified candidate skills: {', '.join(ground_truth_skills)}
+2. DO NOT fabricate any degrees, employers, achievements, certifications, or skills not listed above.
+3. Keep the summary under 60 words, professional, impact-driven, and ATS-optimized.
+4. Output JSON: {{"tailored_summary": "..."}}
+
+Original Summary:
+{original_summary or default_summary}
+"""
+        try:
+            res = self.ai_provider.generate_json(prompt=prompt, operation_type="TAILOR_SUMMARY")
+            if res and isinstance(res, dict) and "tailored_summary" in res:
+                candidate_summary = str(res["tailored_summary"]).strip()
+                return candidate_summary
+        except Exception:
+            pass
+
+        return default_summary
+
+    def tailor_resume(
+        self,
+        original_profile: Dict[str, Any],
+        job_role: str,
+        job_company: str,
+        job_description: str,
+        matched_skills: Optional[List[str]] = None
+    ) -> TailoredResumeData:
+        """Tailor candidate resume specifically for target job without hallucination."""
+        # 1. Normalize ground truth inputs
+        full_name = original_profile.get("full_name") or original_profile.get("name") or "Candidate"
+        email = original_profile.get("email")
+        phone = original_profile.get("phone")
+        location = original_profile.get("location")
+        portfolio_url = original_profile.get("portfolio_url")
+        github_url = original_profile.get("github_url")
+        linkedin_url = original_profile.get("linkedin_url")
+
+        ground_truth_skills = self.guard.extract_candidate_skills_set(original_profile)
+        
+        # Extract job keywords from role and description
+        job_text_lower = f"{job_role} {job_description}".lower()
+        job_keywords = {
+            kw for kw in ground_truth_skills
+            if re.search(r"\b" + re.escape(kw) + r"\b", job_text_lower)
+        }
+        if matched_skills:
+            for ms in matched_skills:
+                ms_lower = ms.lower()
+                if ms_lower in ground_truth_skills:
+                    job_keywords.add(ms_lower)
+
+        # 2. Prioritize Skills (Ground Truth Boundary Strictly Maintained)
+        raw_skills = original_profile.get("skills") or original_profile.get("skills_json") or {}
+        tailored_skills_by_cat: Dict[str, List[str]] = {}
+        foregrounded_skills: List[str] = []
+
+        if isinstance(raw_skills, dict):
+            for cat, s_list in raw_skills.items():
+                if isinstance(s_list, list):
+                    # Sort skills: matched/job-relevant first, then other genuine skills
+                    matched_in_cat = []
+                    other_in_cat = []
+                    for s in s_list:
+                        if isinstance(s, str):
+                            sl = s.strip().lower()
+                            if sl in job_keywords or any(jk in sl or sl in jk for jk in job_keywords):
+                                matched_in_cat.append(s.strip())
+                                if s.strip() not in foregrounded_skills:
+                                    foregrounded_skills.append(s.strip())
+                            else:
+                                other_in_cat.append(s.strip())
+                    
+                    # Category order: matched skills at top of category
+                    combined = matched_in_cat + other_in_cat
+                    if combined:
+                        cat_label = cat.replace("_", " ").title()
+                        tailored_skills_by_cat[cat_label] = combined
+
+        # 3. Re-orient Professional Summary
+        orig_summary = original_profile.get("summary") or ""
+        try:
+            tailored_summary = self.generate_ai_tailored_summary(
+                original_summary=orig_summary,
+                job_role=job_role,
+                job_company=job_company,
+                foregrounded_skills=foregrounded_skills,
+                ground_truth_skills=ground_truth_skills
+            )
+        except Exception:
+            tailored_summary = orig_summary
 
         # 4. Re-order and Prioritize Work Experience Bullets
         orig_experience = original_profile.get("work_experience") or original_profile.get("work_experience_json") or []

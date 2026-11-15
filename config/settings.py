@@ -60,6 +60,16 @@ class Settings(BaseSettings):
     jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
     access_token_expire_minutes: int = Field(default=1440, alias="ACCESS_TOKEN_EXPIRE_MINUTES")  # 24 hours
 
+    # CORS & Deployment
+    cors_origins: str = Field(
+        default="http://localhost:3000,http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:3000",
+        alias="CORS_ORIGINS"
+    )
+    cors_origin_regex: Optional[str] = Field(
+        default=r"^https:\/\/.*\.vercel\.app$",
+        alias="CORS_ORIGIN_REGEX"
+    )
+
     # Dry-Run & Safety
     dry_run: bool = Field(default=True, alias="DRY_RUN")
 

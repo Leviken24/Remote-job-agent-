@@ -39,6 +39,7 @@ def list_user_matches(
                 "overall_match_score": m.overall_match_score,
                 "technical_match_score": m.technical_match_score,
                 "experience_match_score": m.experience_match_score,
+                "project_match_score": m.project_match_score,
                 "domain_match_score": m.domain_match_score,
                 "role_preference_score": m.role_preference_score,
                 "education_match_score": m.education_match_score,
