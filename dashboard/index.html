@@ -413,11 +413,16 @@
         const health = await healthRes.json();
         
         // Fetch jobs
-        const jobsRes = await fetch(`${API_BASE}/jobs`);
-        const jobs = await jobsRes.json();
-        document.getElementById('stat-discovered').innerText = jobs.length;
-        document.getElementById('stat-verified').innerText = jobs.filter(j => j.status === 'VERIFIED').length;
-        renderJobs(jobs);
+        const jobsRes = await fetch(`${API_BASE}/jobs/`, { headers: authHeaders() });
+        if (jobsRes.ok) {
+          const jobs = await jobsRes.json();
+          if (Array.isArray(jobs)) {
+            document.getElementById('stat-discovered').innerText = jobs.length;
+            const verifiedCount = jobs.filter(j => ((j.remote_status || '').includes('REMOTE') && (j.remote_confidence || 0) >= 0.85) || j.legitimacy_status === 'VERIFIED').length;
+            document.getElementById('stat-verified').innerText = verifiedCount;
+            renderJobs(jobs);
+          }
+        }
 
         // Fetch user matches
         const matchesRes = await fetch(`${API_BASE}/matches`, { headers: authHeaders() });
@@ -625,25 +630,30 @@
 
     function renderJobs(jobs) {
       const container = document.getElementById('jobs-container');
-      if (!jobs.length) {
+      if (!jobs || !jobs.length) {
         container.innerHTML = `<div class="p-8 text-center text-slate-500">No jobs discovered yet.</div>`;
         return;
       }
 
-      container.innerHTML = jobs.map(j => `
+      container.innerHTML = jobs.map(j => {
+        const isVerified = ((j.remote_status || '').includes('REMOTE') && (j.remote_confidence || 0) >= 0.85) || j.legitimacy_status === 'VERIFIED';
+        const displayStatus = isVerified ? 'VERIFIED REMOTE' : (j.remote_status || j.legitimacy_status || 'UNVERIFIED');
+        return `
         <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 flex items-center justify-between">
           <div>
             <div class="flex items-center space-x-2">
-              <span class="badge ${j.status === 'VERIFIED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'} border border-current">
-                ${j.status}
+              <span class="badge ${isVerified ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border-amber-500/30'} border">
+                ${displayStatus}
               </span>
-              <span class="text-xs text-slate-400">${j.source}</span>
+              <span class="text-xs text-slate-400">${j.source || ''}</span>
+              ${j.remote_confidence ? `<span class="text-[11px] text-slate-500">(${Math.round(j.remote_confidence * 100)}% conf)</span>` : ''}
             </div>
             <h4 class="text-sm font-semibold text-white mt-1">${j.role} — <span class="text-slate-300 font-normal">${j.company}</span></h4>
           </div>
-          <a href="${j.job_url}" target="_blank" class="text-xs text-blue-400 hover:underline">View Source ↗</a>
+          <a href="${j.job_url || j.application_url}" target="_blank" class="text-xs text-blue-400 hover:underline">View Source ↗</a>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     async function dryRunApply(jobId) {
